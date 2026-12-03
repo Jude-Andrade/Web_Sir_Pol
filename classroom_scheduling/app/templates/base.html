@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}EVSU Classroom Scheduling System{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/styles.css?v=12" />
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <style>
+    /* Messenger-style live chat notification dot & badge on Profile Trigger + Help item */
+    .profile-trigger {
+      position: relative;
+    }
+
+    .nav-notif-dot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #ef4444;
+      border: 2px solid #7b1113;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+      animation: evsuPulseBadge 1.8s infinite;
+    }
+
+    .popup-help-link {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .popup-help-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .popup-notif-pill {
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      line-height: 1.2;
+      box-shadow: 0 1px 4px rgba(239, 68, 68, 0.4);
+    }
+
+    @keyframes evsuPulseBadge {
+      0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+      }
+      70% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+      }
+      100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="brand">
+      <!-- School Logo Placeholder: Replace this <svg> with <img src="/static/img/your-logo.png" width="46" height="46"> when ready -->
+      <div class="logo-placeholder" title="School Logo Placeholder">
+        <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 52 52" fill="none">
+          <circle cx="26" cy="26" r="24" fill="#580b0d" stroke="#F4B400" stroke-width="2.5"/>
+          <path d="M14 21L26 14L38 21L26 28L14 21Z" fill="#F4B400"/>
+          <path d="M18 24.5V31.5C18 34 22 36 26 36C30 36 34 34 34 31.5V24.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+          <text x="26" y="44" text-anchor="middle" fill="#FDE68A" font-size="6.5" font-family="sans-serif" font-weight="bold">LOGO</text>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-title">EVSU Classroom Scheduler</span>
+        <span class="brand-sub">Reservation &amp; Room Management</span>
+      </div>
+    </a>
+
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle Menu">
+      <iconify-icon icon="mdi:menu" width="26"></iconify-icon>
+    </button>
+
+    <nav class="nav-links" id="navLinks">
+      {% if not user %}
+        <a href="/"><iconify-icon icon="mdi:calendar-month"></iconify-icon> Calendar</a>
+        <a href="/auth/login"><iconify-icon icon="mdi:login"></iconify-icon> Log In</a>
+        <a href="/auth/request-account"><iconify-icon icon="mdi:account-plus"></iconify-icon> Request Account</a>
+        <a href="/help"><iconify-icon icon="mdi:help-circle-outline"></iconify-icon> Help</a>
+        <a href="/about"><iconify-icon icon="mdi:information-outline"></iconify-icon> About</a>
+      {% else %}
+        {% if user.role.value == 'instructor' %}
+          <a href="/instructor/schedules"><iconify-icon icon="mdi:calendar-month"></iconify-icon> Calendar</a>
+          <a href="/instructor/requests"><iconify-icon icon="mdi:clipboard-check-outline"></iconify-icon> Requests</a>
+        {% elif user.role.value == 'master_admin' %}
+          <a href="/"><iconify-icon icon="mdi:calendar-month"></iconify-icon> Calendar</a>
+          <a href="/admin/requests"><iconify-icon icon="mdi:clipboard-check-outline"></iconify-icon> Requests</a>
+          <a href="/admin/accounts"><iconify-icon icon="mdi:account-cog"></iconify-icon> Account Manager</a>
+          <a href="/admin/import-evsu"><iconify-icon icon="mdi:file-excel-outline"></iconify-icon> EVSU Import</a>
+        {% endif %}
+
+        {# Compute clean short name & initials for the profile trigger and popup card #}
+        {% set clean_name = user.full_name.replace('Prof. ', '').replace('Dr. ', '').replace('Mr. ', '').replace('Ms. ', '').replace('Mrs. ', '') %}
+        {% set name_parts = clean_name.split() %}
+        {% set short_name = 'ADMIN' if user.role.value == 'master_admin' else (name_parts[0] | upper) %}
+        {% set initials = (name_parts[0][0] + (name_parts[-1][0] if name_parts|length > 1 else '')) | upper %}
+        {% set has_avatar = user.avatar_url is defined and user.avatar_url %}
+
+        <!-- Profile Dropdown Trigger & Popup Card -->
+        <div class="profile-dropdown" id="profileDropdown">
+          <button
+            type="button"
+            class="profile-trigger"
+            id="profileDropdownTrigger"
+            aria-expanded="false"
+            aria-haspopup="true"
+          >
+            {% if has_avatar %}
+              <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="profile-avatar-img-sm" />
+            {% else %}
+              <span class="profile-avatar-sm">{{ initials }}</span>
+            {% endif %}
+            <span class="profile-trigger-name">{{ short_name }}</span>
+            <iconify-icon icon="mdi:menu-down" width="20"></iconify-icon>
+            <span
+              id="profileNotifDot"
+              class="nav-notif-dot"
+              style="display:none;"
+              title="New support message"
+              aria-label="New support message"
+            ></span>
+          </button>
+
+          <div class="profile-popup" id="profilePopupMenu" role="menu">
+            <div class="profile-popup-header">
+              {% if has_avatar %}
+                <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="profile-avatar-img-lg" />
+              {% else %}
+                <div class="profile-avatar-lg">{{ initials }}</div>
+              {% endif %}
+              <div class="profile-popup-name">{{ user.full_name }}</div>
+              <div class="profile-popup-role">{{ user.role.value.replace('_', ' ').title() }}</div>
+            </div>
+
+            <div class="profile-popup-body">
+              <a href="/profile/photo" role="menuitem">
+                <iconify-icon icon="mdi:image-edit-outline" width="19"></iconify-icon>
+                <span>Update Photo</span>
+              </a>
+              <a href="/profile" role="menuitem">
+                <iconify-icon icon="mdi:card-account-details-outline" width="19"></iconify-icon>
+                <span>Account Information</span>
+              </a>
+              <a href="/profile/change-password" role="menuitem">
+                <iconify-icon icon="mdi:lock-reset" width="19"></iconify-icon>
+                <span>Change Password</span>
+              </a>
+              <a href="/help" role="menuitem" class="popup-help-link" id="popupHelpMenuLink">
+                <span class="popup-help-left">
+                  <iconify-icon icon="mdi:message-question-outline" width="19"></iconify-icon>
+                  <span>Help &amp; Messenger</span>
+                </span>
+                <span id="popupHelpBadge" class="popup-notif-pill" style="display:none;">New</span>
+              </a>
+              <a href="/about" role="menuitem">
+                <iconify-icon icon="mdi:information-outline" width="19"></iconify-icon>
+                <span>About</span>
+              </a>
+            </div>
+
+            <div class="profile-popup-footer">
+              <a href="/auth/logout" class="popup-logout-link" role="menuitem">
+                <iconify-icon icon="mdi:logout" width="19"></iconify-icon>
+                <span>Logout</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <p>&copy; 2026 Eastern Visayas State University — Classroom Scheduling &amp; Reservation System</p>
+  </footer>
+
+  <script src="/static/js/app.js?v=12"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      const currentUserId = "{{ user.id if user else '' }}";
+
+      document.querySelectorAll(".nav-links > a").forEach((link) => {
+        const href = link.getAttribute("href");
+        if (!href) return;
+        const linkPath = new URL(href, window.location.origin).pathname.replace(/\/+$/, "") || "/";
+        const isCalendarAlias =
+          (currentPath === "/" || currentPath === "/admin/calendar") &&
+          (linkPath === "/" || linkPath === "/admin/calendar");
+        const isEvsuImportSubpath =
+          linkPath === "/admin/import-evsu" && currentPath.startsWith("/admin/import-evsu");
+
+        if (isCalendarAlias || isEvsuImportSubpath || currentPath === linkPath) {
+          link.classList.add("active");
+          link.setAttribute("aria-current", "page");
+        }
+      });
+
+      const isLoggedIn = Boolean(currentUserId);
+      if (
+        isLoggedIn &&
+        (currentPath.startsWith("/profile") || currentPath === "/help" || currentPath === "/about")
+      ) {
+        const profileTrigger = document.getElementById("profileDropdownTrigger");
+        if (profileTrigger) {
+          profileTrigger.style.borderColor = "var(--gold)";
+          profileTrigger.style.boxShadow = "0 0 12px rgba(244, 180, 0, 0.65)";
+        }
+      }
+
+      // Live Messenger-style chat notification indicator for logged-in Master Admin & Instructors
+      if (isLoggedIn) {
+        const SEEN_KEY = `evsu_help_last_seen_id_${currentUserId}`;
+        const profileDot = document.getElementById("profileNotifDot");
+        const helpBadge = document.getElementById("popupHelpBadge");
+
+        function setChatNotification(hasUnread, count) {
+          if (profileDot) {
+            profileDot.style.display = hasUnread ? "inline-block" : "none";
+          }
+          if (helpBadge) {
+            if (hasUnread) {
+              helpBadge.textContent = count > 1 ? `${count} New` : "New";
+              helpBadge.style.display = "inline-block";
+            } else {
+              helpBadge.style.display = "none";
+            }
+          }
+        }
+
+        async function pollHelpChatStatus() {
+          try {
+            const res = await fetch("/api/help/unread-status");
+            if (!res.ok) return;
+            const data = await res.json();
+            const latestId = Number(data.latest_id || 0);
+            const totalIncoming = Number(data.incoming_count || 0);
+
+            if (latestId === 0) {
+              setChatNotification(false, 0);
+              return;
+            }
+
+            // If user is currently on /help, mark messages as read immediately
+            if (currentPath === "/help") {
+              localStorage.setItem(SEEN_KEY, String(latestId));
+              setChatNotification(false, 0);
+              return;
+            }
+
+            const rawSeen = localStorage.getItem(SEEN_KEY);
+            if (rawSeen === null) {
+              // First visit baseline: show indicator only if there are messages, or track from current
+              localStorage.setItem(SEEN_KEY, String(latestId));
+              setChatNotification(false, 0);
+              return;
+            }
+
+            const seenId = Number(rawSeen || 0);
+            if (latestId > seenId) {
+              const unreadApprox = Math.min(totalIncoming, latestId - seenId);
+              setChatNotification(true, Math.max(1, unreadApprox));
+            } else {
+              setChatNotification(false, 0);
+            }
+          } catch (_) {}
+        }
+
+        pollHelpChatStatus();
+        setInterval(pollHelpChatStatus, 8000);
+      }
+    });
+  </script>
+</body>
+</html>

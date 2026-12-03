@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}My Reservation Requests | EVSU{% endblock %}
+
+{% macro render_pager(request, pager, param_name, other_params) %}
+  {% if pager and pager.total_pages > 1 %}
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid #e5e7eb;">
+      <span class="muted" style="font-size: 0.82rem;">Page {{ pager.page }} of {{ pager.total_pages }}</span>
+      <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+        {% for p in range(1, pager.total_pages + 1) %}
+          {% set q = {param_name: p} %}
+          {% for k, v in other_params.items() %}
+            {% set _ = q.update({k: v}) %}
+          {% endfor %}
+          <a
+            href="{{ request.url.path }}?{{ q | urlencode }}"
+            class="btn btn-sm {% if p == pager.page %}btn-primary{% else %}btn-outline{% endif %} preserve-scroll-link"
+            style="text-decoration: none; min-width: 32px; justify-content: center;"
+          >{{ p }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+  <div>
+    <h1><iconify-icon icon="mdi:clipboard-check-outline"></iconify-icon> My Reservation Requests</h1>
+    <p>Track the approval status of all classroom schedule requests you have submitted.</p>
+  </div>
+  <a href="/instructor/schedules" class="btn btn-primary" style="text-decoration: none;">
+    <iconify-icon icon="mdi:calendar-plus"></iconify-icon> New Reservation Request
+  </a>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem;">
+  <h2><iconify-icon icon="mdi:clock-outline"></iconify-icon> Pending Requests ({{ pend_total }})</h2>
+  {% if pending %}
+    <table class="data-table" style="width: 100%; table-layout: auto;">
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Subject &amp; Purpose</th>
+          <th>Placed At</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending %}
+          {% set room_label = 'Room ' ~ req.classroom_id %}
+          {% if req.classroom %}
+            {% set room_label = req.classroom.room_name or req.classroom.room_code or room_label %}
+          {% endif %}
+          <tr>
+            <td><strong>{{ room_label }}</strong></td>
+            <td>{{ req.reservation_date }}</td>
+            <td>{{ req.start_time | slot_range_12h(req.end_time) }}</td>
+            <td><strong>{{ req.subject_code }}</strong> &mdash; {{ req.purpose }}</td>
+            <td>{{ req.created_at | manila_dt_12h }}</td>
+            <td>
+              <form
+                method="post"
+                action="/instructor/requests/{{ req.id }}/cancel"
+                class="preserve-scroll-form"
+                style="display: inline;"
+                onsubmit="return confirm('Cancel this pending reservation request?');"
+              >
+                <button type="submit" class="btn btn-outline btn-sm" style="color: #b91c1c; border-color: #fca5a5;">
+                  <iconify-icon icon="mdi:close-circle-outline"></iconify-icon> Cancel
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {{ render_pager(request, pend_pager, 'pend_page', {'app_page': app_pager.page, 'rej_page': rej_pager.page}) }}
+  {% else %}
+    <p class="muted">No pending reservation requests.</p>
+  {% endif %}
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 1.5rem;">
+  <div class="card">
+    <h2><iconify-icon icon="mdi:check-decagram"></iconify-icon> Approved Reservations ({{ app_total }})</h2>
+    {% if approved %}
+      <table class="data-table" style="width: 100%; table-layout: auto;">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Subject &amp; Purpose</th>
+            <th>Accepted At</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in approved %}
+            {% set room_label = 'Room ' ~ req.classroom_id %}
+            {% if req.classroom %}
+              {% set room_label = req.classroom.room_name or req.classroom.room_code or room_label %}
+            {% endif %}
+            <tr>
+              <td><strong>{{ room_label }}</strong></td>
+              <td>{{ req.reservation_date }}</td>
+              <td>{{ req.start_time | slot_range_12h(req.end_time) }}</td>
+              <td><strong>{{ req.subject_code }}</strong> &mdash; {{ req.purpose }}</td>
+              <td>{{ req.decided_at | manila_dt_12h }}</td>
+              <td>
+                <form
+                  method="post"
+                  action="/instructor/requests/{{ req.id }}/cancel"
+                  class="preserve-scroll-form"
+                  style="display: inline;"
+                  onsubmit="return confirm('Forfeit this approved reservation? It will be marked as Forfeited by Instructor.');"
+                >
+                  <button type="submit" class="btn btn-outline btn-sm" style="color: #b91c1c; border-color: #fca5a5;">
+                    <iconify-icon icon="mdi:cancel"></iconify-icon> Forfeit Reservation
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {{ render_pager(request, app_pager, 'app_page', {'pend_page': pend_pager.page, 'rej_page': rej_pager.page}) }}
+    {% else %}
+      <p class="muted">No approved reservations yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2><iconify-icon icon="mdi:close-circle"></iconify-icon> Rejected / Forfeited / Voided ({{ rej_total }})</h2>
+    {% if rejected %}
+      <table class="data-table" style="width: 100%; table-layout: auto;">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Subject &amp; Purpose</th>
+            <th>Updated At</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in rejected %}
+            {% set room_label = 'Room ' ~ req.classroom_id %}
+            {% if req.classroom %}
+              {% set room_label = req.classroom.room_name or req.classroom.room_code or room_label %}
+            {% endif %}
+            {% set note_label = req.rejection_reason or 'Rejected' %}
+            {% if note_label in ['Voided / Forfeited by Instructor', 'Rejected by Instructor', 'Forfeited by Instructor'] %}
+              {% set note_label = 'Forfeited by Instructor' %}
+            {% elif note_label in ['Voided by Master Admin', 'Voided'] %}
+              {% set note_label = 'Voided by Master Admin' %}
+            {% endif %}
+            <tr>
+              <td><strong>{{ room_label }}</strong></td>
+              <td>{{ req.reservation_date }}</td>
+              <td>{{ req.start_time | slot_range_12h(req.end_time) }}</td>
+              <td><strong>{{ req.subject_code }}</strong> &mdash; {{ req.purpose }}</td>
+              <td>{{ req.decided_at | manila_dt_12h }}</td>
+              <td>
+                <span class="badge badge-danger">{{ note_label }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {{ render_pager(request, rej_pager, 'rej_page', {'pend_page': pend_pager.page, 'app_page': app_pager.page}) }}
+    {% else %}
+      <p class="muted">No rejected, forfeited, or voided reservations.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const SCROLL_KEY = "instructor_requests_scroll_y";
+    const savedScroll = sessionStorage.getItem(SCROLL_KEY);
+    if (savedScroll !== null) {
+      sessionStorage.removeItem(SCROLL_KEY);
+      window.scrollTo({ top: parseInt(savedScroll, 10) || 0, behavior: "instant" });
+    }
+
+    document.querySelectorAll(".preserve-scroll-form").forEach((form) => {
+      form.addEventListener("submit", () => {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      });
+    });
+
+    document.querySelectorAll(".preserve-scroll-link").forEach((link) => {
+      link.addEventListener("click", () => {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      });
+    });
+  });
+</script>
+{% endblock %}

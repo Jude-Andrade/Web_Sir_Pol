@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Login | EVSU Classroom Scheduler{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card auth-card">
+    <div class="auth-header">
+      <img src="/static/img/school-logo-placeholder.svg" alt="School Logo Placeholder" width="64" height="64" />
+      <h1>System Login</h1>
+      <p>Authorized EVSU Instructors &amp; Master Administrator</p>
+    </div>
+
+    {% if error %}
+      <div class="alert alert-danger"><iconify-icon icon="mdi:alert-circle"></iconify-icon> {{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/login" class="form-stack">
+      <label for="email"><iconify-icon icon="mdi:email-outline"></iconify-icon> Institutional Email</label>
+      <input type="email" id="email" name="email" placeholder="name@evsu.edu.ph" required maxlength="120" />
+
+      <label for="password"><iconify-icon icon="mdi:lock-outline"></iconify-icon> Password</label>
+      <input type="password" id="password" name="password" placeholder="••••••••" required minlength="6" maxlength="128" />
+
+      <!-- Hidden Anti-Bot Honeypot Field -->
+      <div class="hp-field" aria-hidden="true">
+        <label for="website_url">Leave this field empty</label>
+        <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <!-- Anti-Bot Security Verification -->
+      <div class="captcha-box">
+        <label for="challenge_answer"><iconify-icon icon="mdi:shield-check"></iconify-icon> Security Check: <strong>{{ challenge.question }}</strong></label>
+        <input type="text" id="challenge_answer" name="challenge_answer" placeholder="Enter answer" required />
+        <input type="hidden" name="challenge_token" value="{{ challenge.challenge_token }}" />
+      </div>
+
+      <button type="submit" class="btn btn-primary">
+        <iconify-icon icon="mdi:login-variant"></iconify-icon> Sign In Securely
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p>Don't have an instructor account? <a href="/auth/request-account">Request Account</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

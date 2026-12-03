@@ -1,0 +1,401 @@
+{% extends "base.html" %}
+{% block title %}Account Manager | Master Admin{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1><iconify-icon icon="mdi:account-supervisor"></iconify-icon> Master Administrator — Account Manager</h1>
+  <p>Review instructor registration requests, search instructor accounts, and manage reservation access or account deletion.</p>
+</section>
+
+{% if status_message %}
+  <div class="alert alert-success" style="margin-bottom:1rem;">{{ status_message }}</div>
+{% endif %}
+{% if error_message %}
+  <div class="alert alert-danger" style="margin-bottom:1rem;">{{ error_message }}</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+    <h2 style="margin:0;"><iconify-icon icon="mdi:account-clock"></iconify-icon> Pending Account Registration Requests</h2>
+    {% if total_pending is defined and total_pending > 0 %}
+      <span class="muted" style="font-size:0.88rem;">Total Pending: {{ total_pending }}</span>
+    {% endif %}
+  </div>
+
+  {% if pending_accounts %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Instructor ID</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending_accounts %}
+          <tr>
+            <td>{{ req.employee_id }}</td>
+            <td>{{ req.full_name }}</td>
+            <td>{{ req.email }}</td>
+            <td>{{ req.department }}</td>
+            <td class="action-cell">
+              <form method="post" action="/admin/accounts/{{ req.id }}/approve" class="preserve-scroll-form" style="display:inline;">
+                <input type="hidden" name="q" value="{{ search_query or '' }}" />
+                <input type="hidden" name="page" value="{{ page or 1 }}" />
+                <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                <button type="submit" class="btn btn-success btn-sm"><iconify-icon icon="mdi:check"></iconify-icon> Approve</button>
+              </form>
+              <form method="post" action="/admin/accounts/{{ req.id }}/reject" class="preserve-scroll-form" style="display:inline;">
+                <input type="hidden" name="q" value="{{ search_query or '' }}" />
+                <input type="hidden" name="page" value="{{ page or 1 }}" />
+                <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                <button type="submit" class="btn btn-danger btn-sm"><iconify-icon icon="mdi:close"></iconify-icon> Reject</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if total_pages and total_pages > 1 %}
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-top:1rem;">
+        <span class="muted" style="font-size:0.88rem;">
+          Showing {{ ((page - 1) * per_page) + 1 }}–{{ [page * per_page, total_pending] | min }} of {{ total_pending }}
+        </span>
+        <div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
+          {% if page > 1 %}
+            <a
+              class="btn btn-outline btn-sm preserve-scroll-link"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ page - 1 }}{% if rpage and rpage > 1 %}&rpage={{ rpage }}{% endif %}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >Prev</a>
+          {% endif %}
+          {% for p in range(1, total_pages + 1) %}
+            <a
+              class="btn btn-sm preserve-scroll-link {% if p == page %}btn-primary{% else %}btn-outline{% endif %}"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ p }}{% if rpage and rpage > 1 %}&rpage={{ rpage }}{% endif %}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >{{ p }}</a>
+          {% endfor %}
+          {% if page < total_pages %}
+            <a
+              class="btn btn-outline btn-sm preserve-scroll-link"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ page + 1 }}{% if rpage and rpage > 1 %}&rpage={{ rpage }}{% endif %}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >Next</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="muted">No pending account registration requests.</p>
+  {% endif %}
+</div>
+
+<div class="card" id="rejected-requests-section" style="margin-bottom:1.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+    <h2 style="margin:0;"><iconify-icon icon="mdi:account-cancel-outline"></iconify-icon> Rejected Account Registration Requests</h2>
+    {% if total_rejected is defined and total_rejected > 0 %}
+      <span class="muted" style="font-size:0.88rem;">Total Rejected: {{ total_rejected }}</span>
+    {% endif %}
+  </div>
+
+  {% if rejected_accounts %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Instructor ID</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in rejected_accounts %}
+          <tr>
+            <td>{{ req.employee_id }}</td>
+            <td>{{ req.full_name }}</td>
+            <td>{{ req.email }}</td>
+            <td>{{ req.department or '—' }}</td>
+            <td>
+              <span class="badge badge-rejected">
+                <iconify-icon icon="mdi:close-circle-outline"></iconify-icon> Rejected
+              </span>
+            </td>
+            <td class="action-cell" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <form
+                method="post"
+                action="/admin/accounts/{{ req.id }}/approve"
+                class="preserve-scroll-form"
+                style="display:inline;"
+                onsubmit="return confirm('Approve previously rejected registration for {{ req.full_name }}?');"
+              >
+                <input type="hidden" name="q" value="{{ search_query or '' }}" />
+                <input type="hidden" name="page" value="{{ page or 1 }}" />
+                <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                <button type="submit" class="btn btn-success btn-sm">
+                  <iconify-icon icon="mdi:check"></iconify-icon> Approve
+                </button>
+              </form>
+              <form
+                method="post"
+                action="/admin/accounts/{{ req.id }}/delete"
+                class="preserve-scroll-form"
+                style="display:inline;"
+                onsubmit="return confirm('Permanently delete this rejected registration record for {{ req.full_name }}?');"
+              >
+                <input type="hidden" name="q" value="{{ search_query or '' }}" />
+                <input type="hidden" name="page" value="{{ page or 1 }}" />
+                <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <iconify-icon icon="mdi:delete-outline"></iconify-icon> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if rejected_total_pages and rejected_total_pages > 1 %}
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-top:1rem;">
+        <span class="muted" style="font-size:0.88rem;">
+          Showing {{ ((rpage - 1) * per_page) + 1 }}–{{ [rpage * per_page, total_rejected] | min }} of {{ total_rejected }}
+        </span>
+        <div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
+          {% if rpage > 1 %}
+            <a
+              class="btn btn-outline btn-sm preserve-scroll-link"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ page or 1 }}&rpage={{ rpage - 1 }}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >Prev</a>
+          {% endif %}
+          {% for rp in range(1, rejected_total_pages + 1) %}
+            <a
+              class="btn btn-sm preserve-scroll-link {% if rp == rpage %}btn-primary{% else %}btn-outline{% endif %}"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ page or 1 }}&rpage={{ rp }}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >{{ rp }}</a>
+          {% endfor %}
+          {% if rpage < rejected_total_pages %}
+            <a
+              class="btn btn-outline btn-sm preserve-scroll-link"
+              style="text-decoration:none;"
+              href="/admin/accounts?page={{ page or 1 }}&rpage={{ rpage + 1 }}{% if search_query %}&q={{ search_query | urlencode }}{% endif %}"
+            >Next</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="muted">No rejected account registration requests.</p>
+  {% endif %}
+</div>
+
+<div class="card" id="instructor-accounts-section">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+    <h2 style="margin:0;"><iconify-icon icon="mdi:account-search"></iconify-icon> Instructor Accounts</h2>
+    <form
+      method="get"
+      action="/admin/accounts#instructor-accounts-section"
+      id="instructorSearchForm"
+      class="preserve-scroll-form"
+      style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;"
+    >
+      <input
+        type="text"
+        id="instructorSearchInput"
+        name="q"
+        value="{{ search_query or '' }}"
+        placeholder="Search by name or instructor ID..."
+        aria-label="Search instructor by name or instructor ID"
+        autocomplete="off"
+      />
+      <button type="submit" class="btn btn-primary btn-sm">
+        <iconify-icon icon="mdi:magnify"></iconify-icon> Search
+      </button>
+      <a
+        href="/admin/accounts#instructor-accounts-section"
+        id="clearInstructorSearchBtn"
+        class="btn btn-outline btn-sm preserve-scroll-link"
+        style="text-decoration:none; {% if not search_query %}display:none;{% endif %}"
+      >Clear</a>
+    </form>
+  </div>
+
+  {% if instructor_accounts %}
+    <table class="data-table" id="instructorAccountsTable">
+      <thead>
+        <tr>
+          <th>Instructor ID</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Reservations</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inst in instructor_accounts %}
+          <tr
+            class="instructor-account-row"
+            data-emp-id="{{ (inst.employee_id or '') | lower }}"
+            data-full-name="{{ (inst.full_name or '') | lower }}"
+          >
+            <td>{{ inst.employee_id or '—' }}</td>
+            <td><strong>{{ inst.full_name }}</strong></td>
+            <td>{{ inst.email }}</td>
+            <td>{{ inst.department or '—' }}</td>
+            <td>
+              {% if inst.is_active %}
+                <span class="badge badge-approved">Enabled</span>
+              {% else %}
+                <span class="badge badge-rejected">Disabled</span>
+              {% endif %}
+            </td>
+            <td class="action-cell" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              {% if inst.is_active %}
+                <form
+                  method="post"
+                  action="/admin/accounts/instructors/{{ inst.id }}/reservation-access"
+                  class="preserve-scroll-form"
+                  style="display:inline;"
+                  onsubmit="return confirm('Disable reservation requests for {{ inst.full_name }}?');"
+                >
+                  <input type="hidden" name="q" class="sync-search-q" value="{{ search_query or '' }}" />
+                  <input type="hidden" name="page" value="{{ page or 1 }}" />
+                  <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                  <input type="hidden" name="allow_reservations" value="false" />
+                  <button type="submit" class="btn btn-outline btn-sm" style="color:#b45309; border-color:#fcd34d;">
+                    <iconify-icon icon="mdi:calendar-remove"></iconify-icon> Disable Reservations
+                  </button>
+                </form>
+              {% else %}
+                <form
+                  method="post"
+                  action="/admin/accounts/instructors/{{ inst.id }}/reservation-access"
+                  class="preserve-scroll-form"
+                  style="display:inline;"
+                >
+                  <input type="hidden" name="q" class="sync-search-q" value="{{ search_query or '' }}" />
+                  <input type="hidden" name="page" value="{{ page or 1 }}" />
+                  <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                  <input type="hidden" name="allow_reservations" value="true" />
+                  <button type="submit" class="btn btn-outline btn-sm" style="color:#15803d; border-color:#86efac;">
+                    <iconify-icon icon="mdi:calendar-check"></iconify-icon> Enable Reservations
+                  </button>
+                </form>
+              {% endif %}
+
+              <form
+                method="post"
+                action="/admin/accounts/instructors/{{ inst.id }}/delete"
+                class="preserve-scroll-form"
+                style="display:inline;"
+                onsubmit="return confirm('Permanently delete instructor account for {{ inst.full_name }}?');"
+              >
+                <input type="hidden" name="q" class="sync-search-q" value="{{ search_query or '' }}" />
+                <input type="hidden" name="page" value="{{ page or 1 }}" />
+                <input type="hidden" name="rpage" value="{{ rpage or 1 }}" />
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <iconify-icon icon="mdi:delete-outline"></iconify-icon> Delete Account
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p id="noMatchingInstructorsMsg" class="muted" style="display:none; margin-top:0.75rem;">
+      No instructor accounts match your search.
+    </p>
+  {% else %}
+    <p class="muted">No instructor accounts match your search.</p>
+  {% endif %}
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const SCROLL_KEY = "admin_accounts_scroll_y";
+    const savedScroll = sessionStorage.getItem(SCROLL_KEY);
+    if (savedScroll !== null) {
+      sessionStorage.removeItem(SCROLL_KEY);
+      window.scrollTo({ top: parseInt(savedScroll, 10) || 0, behavior: "instant" });
+    }
+
+    document.querySelectorAll(".preserve-scroll-form").forEach((form) => {
+      form.addEventListener("submit", () => {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      });
+    });
+
+    document.querySelectorAll(".preserve-scroll-link").forEach((link) => {
+      link.addEventListener("click", () => {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      });
+    });
+
+    const searchInput = document.getElementById("instructorSearchInput");
+    const searchForm = document.getElementById("instructorSearchForm");
+    const clearBtn = document.getElementById("clearInstructorSearchBtn");
+    const rows = Array.from(document.querySelectorAll(".instructor-account-row"));
+    const emptyMsg = document.getElementById("noMatchingInstructorsMsg");
+
+    function matchesInstructor(row, rawQuery) {
+      const q = (rawQuery || "").trim().toLowerCase();
+      if (!q) return true;
+
+      const empId = row.dataset.empId || "";
+      const fullName = row.dataset.fullName || "";
+
+      if (q.length === 1) {
+        const nameWords = fullName.split(/[\s.,-]+/).filter(Boolean);
+        return empId.startsWith(q) || nameWords.some((word) => word.startsWith(q));
+      }
+
+      return fullName.includes(q) || empId.includes(q);
+    }
+
+    function filterInstructors() {
+      if (!searchInput) return;
+      const val = searchInput.value || "";
+      let visibleCount = 0;
+
+      rows.forEach((row) => {
+        const show = matchesInstructor(row, val);
+        row.style.display = show ? "" : "none";
+        if (show) visibleCount += 1;
+      });
+
+      document.querySelectorAll(".sync-search-q").forEach((hiddenInput) => {
+        hiddenInput.value = val.trim();
+      });
+
+      if (clearBtn) {
+        clearBtn.style.display = val.trim() ? "inline-flex" : "none";
+      }
+      if (emptyMsg) {
+        emptyMsg.style.display = visibleCount === 0 ? "block" : "none";
+      }
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", filterInstructors);
+      filterInstructors();
+    }
+
+    if (searchForm) {
+      searchForm.addEventListener("submit", (e) => {
+        if (rows.length > 0) {
+          e.preventDefault();
+          filterInstructors();
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

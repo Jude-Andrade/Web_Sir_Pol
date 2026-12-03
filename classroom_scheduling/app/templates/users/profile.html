@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Account Information | EVSU{% endblock %}
+
+{% block content %}
+<div style="max-width: 720px; margin: 0 auto;">
+  <div class="page-header">
+    <h1><iconify-icon icon="mdi:card-account-details-outline"></iconify-icon> Account Information</h1>
+    {% if user.role.value == 'master_admin' %}
+      <p>View and update your institutional profile information.</p>
+    {% else %}
+      <p>View your institutional profile information.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2><iconify-icon icon="mdi:card-account-details"></iconify-icon> Profile Information</h2>
+
+    {% if error %}
+      <div class="alert alert-danger"><iconify-icon icon="mdi:alert-circle"></iconify-icon> {{ error }}</div>
+    {% endif %}
+    {% if success %}
+      <div class="alert alert-success"><iconify-icon icon="mdi:check-circle"></iconify-icon> {{ success }}</div>
+    {% endif %}
+
+    <div style="margin-bottom: 1rem; padding: 0.75rem; background: #f8fafc; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;">
+      <p><strong>Employee ID:</strong> {{ user.employee_id }}</p>
+      <p><strong>Account Role:</strong> {{ user.role.value.replace('_', ' ').title() }}</p>
+    </div>
+
+    {% if user.role.value == 'master_admin' %}
+      <form method="post" action="/profile" class="form-stack">
+        <div>
+          <label for="full_name"><iconify-icon icon="mdi:account"></iconify-icon> Full Name</label>
+          <input type="text" id="full_name" name="full_name" value="{{ user.full_name }}" required />
+        </div>
+
+        <div>
+          <label for="email"><iconify-icon icon="mdi:email-outline"></iconify-icon> Institutional Email</label>
+          <input type="email" id="email" name="email" value="{{ user.email }}" required />
+        </div>
+
+        <div>
+          <label for="department"><iconify-icon icon="mdi:domain"></iconify-icon> Department / College</label>
+          <input
+            type="text"
+            id="department"
+            name="department"
+            value="{{ user.department if user.department is defined and user.department else '' }}"
+            placeholder="e.g., Information Technology"
+          />
+        </div>
+
+        <div style="margin-top: 0.35rem;">
+          <button type="submit" class="btn btn-primary">
+            <iconify-icon icon="mdi:content-save"></iconify-icon> Save Profile Changes
+          </button>
+        </div>
+      </form>
+    {% else %}
+      <div class="form-stack">
+        <div>
+          <label for="full_name"><iconify-icon icon="mdi:account"></iconify-icon> Full Name</label>
+          <input
+            type="text"
+            id="full_name"
+            value="{{ user.full_name }}"
+            readonly
+            disabled
+            style="background: #f8fafc; color: #374151; cursor: not-allowed;"
+          />
+        </div>
+
+        <div>
+          <label for="email"><iconify-icon icon="mdi:email-outline"></iconify-icon> Institutional Email</label>
+          <input
+            type="email"
+            id="email"
+            value="{{ user.email }}"
+            readonly
+            disabled
+            style="background: #f8fafc; color: #374151; cursor: not-allowed;"
+          />
+        </div>
+
+        <div>
+          <label for="department"><iconify-icon icon="mdi:domain"></iconify-icon> Department / College</label>
+          <input
+            type="text"
+            id="department"
+            value="{{ user.department if user.department is defined and user.department else 'Not assigned' }}"
+            readonly
+            disabled
+            style="background: #f8fafc; color: #374151; cursor: not-allowed;"
+          />
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

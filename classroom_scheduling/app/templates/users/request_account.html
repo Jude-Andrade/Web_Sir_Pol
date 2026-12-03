@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Request Instructor Account | EVSU{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card auth-card">
+    <h1><iconify-icon icon="mdi:account-plus"></iconify-icon> Request Instructor Account</h1>
+    <p class="muted">Submit your details for Master Administrator approval.</p>
+
+    {% if error %}
+      <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+      <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/request-account" id="requestAccountForm" class="form-stack">
+      <div class="form-group">
+        <label for="employee_id">Instructor / Employee ID</label>
+        <input
+          type="text"
+          id="employee_id"
+          name="employee_id"
+          value="{{ form_data.employee_id if form_data else '' }}"
+          required
+          minlength="2"
+          maxlength="50"
+          placeholder="e.g., INST-2026-001"
+        />
+        <small id="empIdNotice" style="display: block; margin-top: 0.35rem; font-weight: 600;"></small>
+      </div>
+
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input
+          type="text"
+          id="full_name"
+          name="full_name"
+          value="{{ form_data.full_name if form_data else '' }}"
+          required
+          placeholder="e.g., Juan Dela Cruz"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="email">EVSU Email Address</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          value="{{ form_data.email if form_data else '' }}"
+          required
+          pattern="^[a-zA-Z]+(?:-[a-zA-Z]+)*\.[a-zA-Z]+(?:-[a-zA-Z]+)*@evsu\.edu\.ph$"
+          title="Must follow the firstname.lastname@evsu.edu.ph format (e.g., juan.delacruz@evsu.edu.ph)"
+          placeholder="e.g., juan.delacruz@evsu.edu.ph"
+        />
+        <small id="emailNotice" style="display: block; margin-top: 0.35rem; font-weight: 600; color: #6b7280;">
+          Format: firstname.lastname@evsu.edu.ph
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label for="department">Department</label>
+        {% set selected_dept = form_data.department if form_data and form_data.department else '' %}
+        {% set departments = [
+          'Information Departement',
+          'HRM Department',
+          'Technology Department',
+          'Education Department',
+          'Engineering Department'
+        ] %}
+        <select id="department" name="department" required>
+          <option value="" disabled {% if not selected_dept %}selected{% endif %}>Select Department</option>
+          {% for dept in departments %}
+            <option value="{{ dept }}" {% if selected_dept == dept %}selected{% endif %}>{{ dept }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          required
+          minlength="8"
+          placeholder="Create a password (min. 8 characters)"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="confirm_password">Confirm Password</label>
+        <input
+          type="password"
+          id="confirm_password"
+          name="confirm_password"
+          required
+          minlength="8"
+          placeholder="Re-enter password"
+        />
+        <small id="pwMatchMsg" style="display: block; margin-top: 0.35rem; font-weight: 600;"></small>
+      </div>
+
+      {% if challenge and challenge.question %}
+        <div class="form-group">
+          <label for="challenge_answer">Verification Question: {{ challenge.question }}</label>
+          <input
+            type="text"
+            id="challenge_answer"
+            name="challenge_answer"
+            required
+            placeholder="Enter answer"
+          />
+        </div>
+      {% endif %}
+
+      <input type="hidden" name="website_url" value="" />
+      <input
+        type="hidden"
+        name="challenge_token"
+        value="{{ challenge.token if challenge and challenge.token else (challenge_token or '') }}"
+      />
+
+      <button type="submit" class="btn btn-primary btn-block" id="requestAccountSubmitBtn">
+        <iconify-icon icon="mdi:send"></iconify-icon> Submit Account Request
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const empIdInput = document.getElementById("employee_id");
+    const empIdNotice = document.getElementById("empIdNotice");
+    const emailInput = document.getElementById("email");
+    const emailNotice = document.getElementById("emailNotice");
+    const pw = document.getElementById("password");
+    const confirmPw = document.getElementById("confirm_password");
+    const msg = document.getElementById("pwMatchMsg");
+    const form = document.getElementById("requestAccountForm");
+
+    const EVSU_EMAIL_RE = /^[a-z]+(?:-[a-z]+)*\.[a-z]+(?:-[a-z]+)*@evsu\.edu\.ph$/;
+
+    let empBlocked = false;
+    let emailBlocked = false;
+    let checkTimer = null;
+
+    function setNotice(el, inputEl, status, text) {
+      if (!el) return;
+      el.textContent = text;
+      if (status === "available") {
+        el.style.color = "#15803d";
+        if (inputEl) inputEl.setCustomValidity("");
+      } else if (status === "pending") {
+        el.style.color = "#b45309";
+        if (inputEl) inputEl.setCustomValidity(text);
+      } else if (status === "taken" || status === "invalid") {
+        el.style.color = "#b91c1c";
+        if (inputEl) inputEl.setCustomValidity(text);
+      } else {
+        el.style.color = "#6b7280";
+        if (inputEl) inputEl.setCustomValidity("");
+      }
+    }
+
+    function validateEmailClientFormat() {
+      if (!emailInput) return true;
+      const val = emailInput.value.trim().toLowerCase();
+      if (!val) {
+        emailBlocked = false;
+        setNotice(emailNotice, emailInput, "empty", "Format: firstname.lastname@evsu.edu.ph");
+        return false;
+      }
+      if (!EVSU_EMAIL_RE.test(val)) {
+        emailBlocked = true;
+        setNotice(
+          emailNotice,
+          emailInput,
+          "invalid",
+          "EVSU email must follow firstname.lastname@evsu.edu.ph (e.g., juan.delacruz@evsu.edu.ph)."
+        );
+        return false;
+      }
+      return true;
+    }
+
+    async function runAvailabilityCheck() {
+      const empVal = empIdInput ? empIdInput.value.trim() : "";
+      const emailVal = emailInput ? emailInput.value.trim().toLowerCase() : "";
+
+      const emailFormatOk = validateEmailClientFormat();
+      const queryEmail = emailFormatOk ? emailVal : "";
+
+      if (!empVal && !queryEmail) {
+        if (!empVal) {
+          empBlocked = false;
+          setNotice(empIdNotice, empIdInput, "empty", "");
+        }
+        return;
+      }
+
+      try {
+        const params = new URLSearchParams();
+        if (empVal) params.set("employee_id", empVal);
+        if (queryEmail) params.set("email", queryEmail);
+
+        const res = await fetch(`/api/auth/check-availability?${params.toString()}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (empVal) {
+          empBlocked = data.employee_id_status === "taken" || data.employee_id_status === "pending";
+          setNotice(empIdNotice, empIdInput, data.employee_id_status, data.employee_id_message);
+        } else {
+          empBlocked = false;
+          setNotice(empIdNotice, empIdInput, "empty", "");
+        }
+
+        if (queryEmail) {
+          emailBlocked =
+            data.email_status === "taken" ||
+            data.email_status === "pending" ||
+            data.email_status === "invalid";
+          setNotice(emailNotice, emailInput, data.email_status, data.email_message);
+        }
+      } catch (_) {}
+    }
+
+    function scheduleAvailabilityCheck() {
+      clearTimeout(checkTimer);
+      checkTimer = setTimeout(runAvailabilityCheck, 320);
+    }
+
+    if (empIdInput) {
+      empIdInput.addEventListener("input", scheduleAvailabilityCheck);
+      empIdInput.addEventListener("blur", runAvailabilityCheck);
+    }
+
+    if (emailInput) {
+      emailInput.addEventListener("input", () => {
+        if (validateEmailClientFormat()) {
+          scheduleAvailabilityCheck();
+        }
+      });
+      emailInput.addEventListener("blur", runAvailabilityCheck);
+    }
+
+    function updatePasswordChecker() {
+      if (!pw || !confirmPw || !msg) return true;
+      if (!confirmPw.value && !pw.value) {
+        msg.textContent = "";
+        return true;
+      }
+      if (!confirmPw.value) {
+        msg.textContent = "Please confirm your password.";
+        msg.style.color = "#b45309";
+        return false;
+      }
+      if (pw.value === confirmPw.value) {
+        msg.textContent = "Both password fields match.";
+        msg.style.color = "#15803d";
+        confirmPw.setCustomValidity("");
+        return true;
+      } else {
+        msg.textContent = "Passwords do not match.";
+        msg.style.color = "#b91c1c";
+        confirmPw.setCustomValidity("Passwords do not match.");
+        return false;
+      }
+    }
+
+    if (pw && confirmPw) {
+      pw.addEventListener("input", updatePasswordChecker);
+      confirmPw.addEventListener("input", updatePasswordChecker);
+    }
+
+    if ((empIdInput && empIdInput.value.trim()) || (emailInput && emailInput.value.trim())) {
+      runAvailabilityCheck();
+    }
+
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        if (!validateEmailClientFormat() || emailBlocked) {
+          e.preventDefault();
+          emailInput.reportValidity();
+          emailInput.focus();
+          return;
+        }
+        if (empBlocked) {
+          e.preventDefault();
+          empIdInput.reportValidity();
+          empIdInput.focus();
+          return;
+        }
+        if (!updatePasswordChecker()) {
+          e.preventDefault();
+          confirmPw.reportValidity();
+          confirmPw.focus();
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

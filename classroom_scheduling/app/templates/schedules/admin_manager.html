@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Master Admin Schedule Manager | EVSU{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1><iconify-icon icon="mdi:calendar-check"></iconify-icon> Master Administrator — Schedule Manager</h1>
+  <p>Approve or reject classroom reservation requests categorized by status, or inspect the calendar below.</p>
+</div>
+
+<!-- Pending Reservation Requests -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <h2><iconify-icon icon="mdi:hourglass"></iconify-icon> Pending Reservation Requests ({{ pending|length }})</h2>
+  {% if pending %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Subject &amp; Purpose</th>
+          <th>Instructor</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending %}
+          <tr>
+            <td><strong>{{ req.classroom.room_code }}</strong></td>
+            <td>{{ req.reservation_date }}</td>
+            <td>{{ req.start_time.strftime('%I:%M %p') }} – {{ req.end_time.strftime('%I:%M %p') }}</td>
+            <td><strong>{{ req.subject_code }}</strong> — {{ req.purpose }}</td>
+            <td>{{ req.instructor.full_name if req.instructor else 'Instructor' }}</td>
+            <td style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <form method="post" action="/admin/schedules/{{ req.id }}/approve" class="preserve-scroll-form">
+                <button type="submit" class="btn btn-success btn-sm">
+                  <iconify-icon icon="mdi:check"></iconify-icon> Approve
+                </button>
+              </form>
+              <form method="post" action="/admin/schedules/{{ req.id }}/reject" class="preserve-scroll-form">
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <iconify-icon icon="mdi:close"></iconify-icon> Reject
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No pending reservation requests.</p>
+  {% endif %}
+</div>
+
+<!-- Interactive Monthly Calendar for Quick Schedule Inspection -->
+<div class="calendar-card card" style="margin-bottom: 1.5rem;">
+  <div class="calendar-toolbar">
+    <div class="calendar-title-group">
+      <iconify-icon icon="mdi:calendar-month" width="28" style="color: var(--maroon);"></iconify-icon>
+      <div>
+        <h2 id="calendarMonthLabel" style="margin: 0; font-size: 1.35rem;">Loading Calendar...</h2>
+        <p class="muted" style="font-size: 0.88rem;">Click any date to quickly inspect Room 1 – Room 6 confirmed schedules.</p>
+      </div>
+    </div>
+
+    <div class="calendar-nav-btns">
+      <button type="button" class="btn btn-outline" id="prevMonthBtn" title="Previous Month">
+        <iconify-icon icon="mdi:chevron-left" width="20"></iconify-icon> Prev
+      </button>
+      <button type="button" class="btn btn-primary" id="todayBtn">
+        <iconify-icon icon="mdi:calendar-today" width="18"></iconify-icon> Today
+      </button>
+      <button type="button" class="btn btn-outline" id="nextMonthBtn" title="Next Month">
+        Next <iconify-icon icon="mdi:chevron-right" width="20"></iconify-icon>
+      </button>
+    </div>
+  </div>
+
+  <div class="calendar-legend">
+    <span><span class="legend-dot today-dot"></span> Today</span>
+    <span><span class="legend-dot booked-dot"></span> Has Scheduled Classes</span>
+  </div>
+
+  <div class="calendar-weekdays">
+    <div>Sun</div>
+    <div>Mon</div>
+    <div>Tue</div>
+    <div>Wed</div>
+    <div>Thu</div>
+    <div>Fri</div>
+    <div>Sat</div>
+  </div>
+
+  <div
+    id="calendarGrid"
+    class="calendar-grid"
+    data-mode="guest"
+    data-year="{{ initial_year }}"
+    data-month="{{ initial_month }}"
+    data-booked='{{ booked_dates_json | safe }}'
+  ></div>
+</div>
+
+<!-- Approved & Rejected Tables -->
+<div class="grid-2">
+  <div class="card">
+    <h2><iconify-icon icon="mdi:check-decagram"></iconify-icon> Approved Reservations ({{ approved|length }})</h2>
+    {% if approved %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Instructor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in approved %}
+            <tr>
+              <td><strong>{{ req.classroom.room_code }}</strong></td>
+              <td>{{ req.reservation_date }}</td>
+              <td>{{ req.start_time.strftime('%H:%M') }}–{{ req.end_time.strftime('%H:%M') }}</td>
+              <td>{{ req.instructor.full_name if req.instructor else 'Instructor' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No approved reservations yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2><iconify-icon icon="mdi:close-circle"></iconify-icon> Rejected Reservations ({{ rejected|length }})</h2>
+    {% if rejected %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Date</th>
+            <th>Subject</th>
+            <th>Instructor</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in rejected %}
+            {% set note_label = req.rejection_reason or 'Rejected' %}
+            {% if note_label in ['Voided / Forfeited by Instructor', 'Rejected by Instructor', 'Forfeited by Instructor'] %}
+              {% set note_label = 'Forfeited by Instructor' %}
+            {% elif note_label in ['Voided by Master Admin', 'Voided'] %}
+              {% set note_label = 'Voided by Master Admin' %}
+            {% endif %}
+            <tr>
+              <td><strong>{{ req.classroom.room_code }}</strong></td>
+              <td>{{ req.reservation_date }}</td>
+              <td>{{ req.subject_code }}</td>
+              <td>{{ req.instructor.full_name if req.instructor else 'Instructor' }}</td>
+              <td><span class="badge badge-danger">{{ note_label }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No rejected reservations.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Popup Modal when a Date is Clicked -->
+<div id="dayScheduleModal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalDateHeading">
+    <div class="modal-header">
+      <div>
+        <span class="modal-eyebrow"><iconify-icon icon="mdi:door-open"></iconify-icon> Daily Classroom Schedules</span>
+        <h2 id="modalDateHeading">Selected Date</h2>
+      </div>
+      <button type="button" class="modal-close-btn" id="closeModalBtn" aria-label="Close popup">
+        <iconify-icon icon="mdi:close" width="24"></iconify-icon>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <p class="modal-hint">Click a room dropdown below to view its confirmed schedule for this date:</p>
+      <div id="roomAccordionContainer" class="room-accordion-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const SCROLL_KEY = "admin_manager_scroll_y";
+    const savedScroll = sessionStorage.getItem(SCROLL_KEY);
+    if (savedScroll !== null) {
+      sessionStorage.removeItem(SCROLL_KEY);
+      window.scrollTo({ top: parseInt(savedScroll, 10) || 0, behavior: "instant" });
+    }
+
+    document.querySelectorAll(".preserve-scroll-form").forEach((form) => {
+      form.addEventListener("submit", () => {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,1000 @@
+{% extends "base.html" %}
+{% block title %}Help & Support Messenger | EVSU{% endblock %}
+
+{% set is_admin = user and ('master_admin' in ((user.role.value if user.role.value is defined else (user.role | string)) | lower)) %}
+
+{% block content %}
+<section class="page-header">
+  <h1><iconify-icon icon="mdi:forum-outline"></iconify-icon> EVSU Help &amp; Support Messenger</h1>
+  <p>Chat with the EVSU AI Assistant for instant guides, or message the Master Administrator directly.</p>
+</section>
+
+{% if is_admin %}
+  <!-- MASTER ADMIN SUPPORT MESSENGER INBOX -->
+  <div
+    id="messengerShell"
+    class="messenger-shell"
+    data-is-admin="true"
+    data-is-logged-in="true"
+    data-user-name="{{ user.full_name }}"
+    data-user-avatar="{{ user.avatar_url if user and user.avatar_url is defined and user.avatar_url else '' }}"
+    data-admin-avatar="{{ admin_avatar_url if admin_avatar_url is defined and admin_avatar_url else (user.avatar_url if user and user.avatar_url is defined and user.avatar_url else '') }}"
+  >
+    <aside class="messenger-sidebar">
+      <div class="messenger-sidebar-header">
+        <h2 class="messenger-sidebar-title">
+          <iconify-icon icon="mdi:inbox-arrow-down-outline"></iconify-icon> Support Inbox
+        </h2>
+        <span class="messenger-sidebar-sub">Guests &amp; Professors</span>
+      </div>
+      <div id="adminInboxList" class="messenger-contact-list">
+        <p class="muted" style="padding:0.5rem;font-size:0.86rem;">Loading conversations...</p>
+      </div>
+    </aside>
+
+    <div class="messenger-main">
+      <div class="messenger-topbar">
+        <div class="messenger-topbar-user">
+          <div id="adminInboxAvatar" class="messenger-avatar messenger-avatar-light">
+            <iconify-icon icon="mdi:account-outline" width="21"></iconify-icon>
+          </div>
+          <div>
+            <div id="adminInboxHeader" class="messenger-active-name">Select a conversation</div>
+            <div id="adminInboxSub" class="messenger-sidebar-sub">Click a user on the left to view and reply</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminInboxFeed" class="messenger-feed"></div>
+
+      <form id="adminInboxReplyForm" class="messenger-composer">
+        <input
+          type="text"
+          id="adminInboxReplyInput"
+          class="messenger-input"
+          placeholder="Reply as Master Administrator..."
+          disabled
+          required
+        />
+        <button type="submit" id="adminInboxReplyBtn" class="btn btn-primary btn-sm messenger-send-btn" disabled>
+          <iconify-icon icon="mdi:send"></iconify-icon> Send
+        </button>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <!-- GUEST & INSTRUCTOR MESSAGING APP -->
+  <div
+    id="messengerShell"
+    class="messenger-shell"
+    data-is-admin="false"
+    data-is-logged-in="{{ 'true' if user else 'false' }}"
+    data-user-name="{{ user.full_name if user else '' }}"
+    data-user-avatar="{{ user.avatar_url if user and user.avatar_url is defined and user.avatar_url else '' }}"
+    data-admin-avatar="{{ admin_avatar_url if admin_avatar_url is defined and admin_avatar_url else '' }}"
+  >
+    {% if not user %}
+      <!-- Guest Session Name Prompt (shown once per session upon entering Help) -->
+      <div id="guestNameModal" class="guest-prompt-overlay hidden">
+        <form id="guestNameModalForm" class="guest-prompt-card">
+          <div class="guest-prompt-title">
+            <iconify-icon icon="mdi:account-question-outline" width="22"></iconify-icon>
+            <span>Enter Your Name or Nickname</span>
+          </div>
+          <p class="guest-prompt-desc">
+            Add your name or nickname so the Master Administrator knows who they are chatting with during your visit, or skip to continue as <strong>Guest</strong>.
+          </p>
+          <input
+            type="text"
+            id="guestModalInput"
+            placeholder="e.g., Juan or leave blank for Guest"
+            maxlength="60"
+            autocomplete="off"
+          />
+          <div class="guest-prompt-actions">
+            <button type="button" id="guestSkipBtn" class="btn btn-outline btn-sm">
+              Continue as Guest
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm">
+              <iconify-icon icon="mdi:check"></iconify-icon> Save Name
+            </button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+
+    <!-- Left Sidebar: Conversations -->
+    <aside class="messenger-sidebar">
+      <div class="messenger-sidebar-header">
+        <h2 class="messenger-sidebar-title">
+          <iconify-icon icon="mdi:message-text-outline"></iconify-icon> Messages
+        </h2>
+        <span class="messenger-sidebar-sub">Choose AI Help or Master Admin</span>
+      </div>
+
+      <div class="messenger-contact-list">
+        <button type="button" id="contactAiBtn" class="messenger-contact active">
+          <div class="messenger-avatar messenger-avatar-maroon">
+            <iconify-icon icon="mdi:robot-happy-outline" width="21"></iconify-icon>
+            <span class="messenger-online-dot"></span>
+          </div>
+          <div class="messenger-contact-body">
+            <div class="messenger-contact-top">
+              <span class="messenger-contact-name">EVSU AI Assistant</span>
+              <span class="messenger-tag messenger-tag-bot">BOT</span>
+            </div>
+            <div class="messenger-contact-preview">Instant answers &amp; quick guides</div>
+          </div>
+        </button>
+
+        <button type="button" id="contactAdminBtn" class="messenger-contact">
+          <div id="sidebarAdminAvatar" class="messenger-avatar messenger-avatar-gold">
+            {% if admin_avatar_url is defined and admin_avatar_url %}
+              <img src="{{ admin_avatar_url }}" alt="Master Admin" class="messenger-avatar-img" />
+            {% else %}
+              <iconify-icon icon="mdi:account-tie" width="21"></iconify-icon>
+            {% endif %}
+            <span class="messenger-online-dot"></span>
+          </div>
+          <div class="messenger-contact-body">
+            <div class="messenger-contact-top">
+              <span class="messenger-contact-name">Master Admin</span>
+              <span class="messenger-tag messenger-tag-live">LIVE</span>
+            </div>
+            <div class="messenger-contact-preview">Direct chat with IT Dept. Head</div>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Main Chat Window -->
+    <div class="messenger-main">
+      <div class="messenger-topbar">
+        <div class="messenger-topbar-user">
+          <div id="activeChatAvatar" class="messenger-avatar messenger-avatar-maroon">
+            <iconify-icon icon="mdi:robot-happy-outline" width="21"></iconify-icon>
+            <span class="messenger-online-dot"></span>
+          </div>
+          <div>
+            <div id="activeChatName" class="messenger-active-name">EVSU AI Assistant</div>
+            <div id="activeChatStatus" class="messenger-active-status">
+              <span class="status-pulse-dot"></span> Active now · Predetermined Help &amp; Quick Actions
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="switchChatModeBtn" class="btn btn-primary btn-sm messenger-switch-btn">
+          <iconify-icon icon="mdi:account-tie"></iconify-icon>
+          <span>Chat with Master Admin</span>
+        </button>
+      </div>
+
+      {% if not user %}
+        <div class="guest-session-strip">
+          <span class="guest-session-strip-left">
+            <iconify-icon icon="mdi:account-circle-outline" width="16"></iconify-icon>
+            <span>Session Name: <strong id="guestDisplayNameLabel">Guest</strong></span>
+          </span>
+          <button type="button" id="guestChangeNameBtn" class="guest-edit-name-btn">
+            <iconify-icon icon="mdi:pencil-outline" width="13"></iconify-icon> Change Name
+          </button>
+        </div>
+      {% endif %}
+
+      <!-- AI ASSISTANT THREAD -->
+      <div id="aiPanel" class="messenger-panel">
+        <div id="aiChatFeed" class="messenger-feed"></div>
+
+        <div id="aiQuickChips" class="messenger-chips">
+          <button type="button" class="chip-pill" data-action-id="check_schedules">
+            <iconify-icon icon="mdi:calendar-search"></iconify-icon> Check Room Schedules
+          </button>
+          <button type="button" class="chip-pill" data-action-id="instructor_booking">
+            <iconify-icon icon="mdi:door-open"></iconify-icon> How to Book a Room
+          </button>
+          {% if not user %}
+            <button type="button" class="chip-pill" data-action-id="account_request">
+              <iconify-icon icon="mdi:account-plus-outline"></iconify-icon> Request Account
+            </button>
+          {% else %}
+            <button type="button" class="chip-pill" data-action-id="manage_requests">
+              <iconify-icon icon="mdi:clipboard-list-outline"></iconify-icon> My Requests
+            </button>
+          {% endif %}
+          <button type="button" class="chip-pill" data-action-id="booking_rules">
+            <iconify-icon icon="mdi:clock-outline"></iconify-icon> Booking Hours &amp; Rules
+          </button>
+        </div>
+
+        <form id="aiForm" class="messenger-composer">
+          <input
+            type="text"
+            id="aiInput"
+            class="messenger-input"
+            placeholder="Ask EVSU AI Assistant..."
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary btn-sm messenger-send-btn">
+            <iconify-icon icon="mdi:send"></iconify-icon> Send
+          </button>
+        </form>
+      </div>
+
+      <!-- MASTER ADMIN DIRECT THREAD -->
+      <div id="adminPanel" class="messenger-panel hidden">
+        <div id="adminChatFeed" class="messenger-feed"></div>
+
+        <form id="adminForm" class="messenger-composer">
+          <input
+            type="text"
+            id="adminInput"
+            class="messenger-input"
+            placeholder="Message Master Administrator directly..."
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary btn-sm messenger-send-btn">
+            <iconify-icon icon="mdi:send"></iconify-icon> Send
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<script>
+  function initHelpMessenger() {
+    const shell = document.getElementById("messengerShell");
+    if (!shell) return;
+
+    const isAdminUser = shell.dataset.isAdmin === "true";
+    const isLoggedInUser = shell.dataset.isLoggedIn === "true";
+    const loggedInFullName = shell.dataset.userName || "";
+    let currentUserAvatar = (shell.dataset.userAvatar || "").trim();
+    let masterAdminAvatar = (shell.dataset.adminAvatar || "").trim();
+
+    function formatDisplayName(name, role) {
+      const clean = (name || "").trim();
+      const normalizedRole = (role || "").toLowerCase();
+      if (!clean) {
+        return normalizedRole === "instructor" ? "Professor" : "Guest";
+      }
+      if (normalizedRole === "instructor") {
+        if (/^(prof\.?|professor|dr\.?|engr\.?)\s+/i.test(clean)) {
+          return clean;
+        }
+        return `Prof. ${clean}`;
+      }
+      return clean;
+    }
+
+    function setAvatarContent(el, avatarUrl, fallbackIcon, iconSize, showOnlineDot) {
+      if (!el) return;
+      el.innerHTML = "";
+      const cleanUrl = (avatarUrl || "").trim();
+      if (cleanUrl) {
+        const img = document.createElement("img");
+        img.src = cleanUrl;
+        img.alt = "Profile";
+        img.className = "messenger-avatar-img";
+        img.onerror = function () {
+          el.innerHTML = `<iconify-icon icon="${fallbackIcon}" width="${iconSize}"></iconify-icon>` +
+            (showOnlineDot ? `<span class="messenger-online-dot"></span>` : "");
+        };
+        el.appendChild(img);
+      } else {
+        const icon = document.createElement("iconify-icon");
+        icon.setAttribute("icon", fallbackIcon);
+        icon.setAttribute("width", String(iconSize));
+        el.appendChild(icon);
+      }
+      if (showOnlineDot) {
+        const dot = document.createElement("span");
+        dot.className = "messenger-online-dot";
+        el.appendChild(dot);
+      }
+    }
+
+    function getSessionItem(key) {
+      try {
+        return sessionStorage.getItem(key);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function setSessionItem(key, value) {
+      try {
+        sessionStorage.setItem(key, value);
+      } catch (_) {}
+    }
+
+    // 1. MASTER ADMIN INBOX LOGIC
+    if (isAdminUser) {
+      const listEl = document.getElementById("adminInboxList");
+      const inboxAvatarEl = document.getElementById("adminInboxAvatar");
+      const headerEl = document.getElementById("adminInboxHeader");
+      const subEl = document.getElementById("adminInboxSub");
+      const feedEl = document.getElementById("adminInboxFeed");
+      const replyForm = document.getElementById("adminInboxReplyForm");
+      const replyInput = document.getElementById("adminInboxReplyInput");
+      const replyBtn = document.getElementById("adminInboxReplyBtn");
+
+      let selectedToken = null;
+      let threads = [];
+      let lastSidebarSig = "";
+      let lastThreadSig = "";
+
+      function getThreadDepartment(t) {
+        return (t.department || t.sender_department || "").trim();
+      }
+
+      function getThreadAvatar(t) {
+        return (t.avatar_url || t.sender_avatar_url || "").trim();
+      }
+
+      function renderInboxList() {
+        const sidebarSig = JSON.stringify({
+          selectedToken,
+          items: threads.map((t) => {
+            const last = t.messages[t.messages.length - 1];
+            return {
+              token: t.thread_token,
+              name: t.sender_name,
+              role: t.sender_role,
+              dept: getThreadDepartment(t),
+              avatar: getThreadAvatar(t),
+              lastId: last ? last.id : 0,
+              lastMsg: last ? last.message : "",
+            };
+          }),
+        });
+        if (sidebarSig === lastSidebarSig) return;
+        lastSidebarSig = sidebarSig;
+
+        if (!threads.length) {
+          listEl.innerHTML = `<p class="muted" style="padding:0.65rem;font-size:0.86rem;">No incoming support chats yet.</p>`;
+          return;
+        }
+        listEl.innerHTML = "";
+        threads.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "messenger-contact" + (t.thread_token === selectedToken ? " active" : "");
+
+          const isProf = (t.sender_role || "").toLowerCase() === "instructor";
+          const displayName = formatDisplayName(t.sender_name, t.sender_role);
+          const dept = getThreadDepartment(t);
+          const avatarUrl = getThreadAvatar(t);
+          const last = t.messages[t.messages.length - 1];
+
+          const avatarDiv = document.createElement("div");
+          avatarDiv.className = "messenger-avatar messenger-avatar-light";
+          setAvatarContent(
+            avatarDiv,
+            avatarUrl,
+            isProf ? "mdi:account-tie" : "mdi:account-outline",
+            20,
+            isProf
+          );
+
+          const bodyDiv = document.createElement("div");
+          bodyDiv.className = "messenger-contact-body";
+
+          const topDiv = document.createElement("div");
+          topDiv.className = "messenger-contact-top";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "messenger-contact-name";
+          nameSpan.textContent = displayName;
+          topDiv.appendChild(nameSpan);
+
+          const badgeSpan = document.createElement("span");
+          badgeSpan.className = "messenger-tag";
+          if (isProf) {
+            badgeSpan.style.cssText = "background:#fef3c7;color:#92400e;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+            badgeSpan.textContent = dept || "PROFESSOR";
+            badgeSpan.title = dept ? `Department: ${dept}` : "Professor";
+          } else {
+            badgeSpan.style.cssText = "background:#e5e7eb;color:#374151;";
+            badgeSpan.textContent = "GUEST";
+          }
+          topDiv.appendChild(badgeSpan);
+
+          const previewDiv = document.createElement("div");
+          previewDiv.className = "messenger-contact-preview";
+          previewDiv.textContent = last ? last.message : "";
+
+          bodyDiv.appendChild(topDiv);
+          bodyDiv.appendChild(previewDiv);
+
+          btn.appendChild(avatarDiv);
+          btn.appendChild(bodyDiv);
+
+          btn.addEventListener("click", () => {
+            selectedToken = t.thread_token;
+            renderInboxList();
+            renderActiveThread(true);
+          });
+          listEl.appendChild(btn);
+        });
+      }
+
+      function renderActiveThread(forceScrollBottom = false) {
+        const t = threads.find((item) => item.thread_token === selectedToken);
+        if (!t) return;
+
+        const isProf = (t.sender_role || "").toLowerCase() === "instructor";
+        const displayName = formatDisplayName(t.sender_name, t.sender_role);
+        const dept = getThreadDepartment(t);
+        const threadAvatar = getThreadAvatar(t);
+
+        const threadSig = JSON.stringify({
+          token: t.thread_token,
+          name: displayName,
+          dept,
+          avatar: threadAvatar,
+          adminAvatar: currentUserAvatar,
+          msgs: t.messages,
+        });
+
+        replyInput.disabled = false;
+        replyBtn.disabled = false;
+
+        if (!forceScrollBottom && threadSig === lastThreadSig) {
+          return;
+        }
+
+        const wasNearBottom = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight <= 60;
+        const prevScrollTop = feedEl.scrollTop;
+        lastThreadSig = threadSig;
+
+        setAvatarContent(
+          inboxAvatarEl,
+          threadAvatar,
+          isProf ? "mdi:account-tie" : "mdi:account-outline",
+          21,
+          isProf
+        );
+
+        headerEl.textContent = displayName;
+        if (isProf) {
+          subEl.textContent = dept ? `Professor · ${dept}` : "Professor";
+        } else {
+          subEl.textContent = "Guest Visitor";
+        }
+
+        feedEl.innerHTML = "";
+        t.messages.forEach((m) => {
+          const isMe = m.sender_role === "master_admin";
+          const msgDisplayName = formatDisplayName(m.sender_name, m.sender_role);
+          const msgDept = (m.department || m.sender_department || dept || "").trim();
+          const isMsgProf = (m.sender_role || "").toLowerCase() === "instructor";
+          const msgAvatar = (m.avatar_url || m.sender_avatar_url || (isMe ? currentUserAvatar : threadAvatar) || "").trim();
+
+          const row = document.createElement("div");
+          row.className = "msg-row " + (isMe ? "outgoing" : "incoming");
+
+          if (!isMe) {
+            const av = document.createElement("div");
+            av.className = "messenger-avatar messenger-avatar-sm messenger-avatar-light";
+            setAvatarContent(
+              av,
+              msgAvatar,
+              isMsgProf ? "mdi:account-tie" : "mdi:account-outline",
+              16,
+              false
+            );
+            row.appendChild(av);
+          }
+
+          const bubble = document.createElement("div");
+          bubble.className = "msg-bubble";
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+
+          const senderLabel = isMsgProf && msgDept
+            ? `${msgDisplayName} (${msgDept})`
+            : msgDisplayName;
+          meta.textContent = `${senderLabel} · ${m.created_at}`;
+
+          const textDiv = document.createElement("div");
+          textDiv.textContent = m.message;
+          bubble.appendChild(meta);
+          bubble.appendChild(textDiv);
+          row.appendChild(bubble);
+          feedEl.appendChild(row);
+        });
+
+        if (forceScrollBottom || wasNearBottom) {
+          feedEl.scrollTop = feedEl.scrollHeight;
+        } else {
+          feedEl.scrollTop = prevScrollTop;
+        }
+      }
+
+      async function fetchInbox(forceScrollBottom = false) {
+        try {
+          const res = await fetch("/api/help/admin-chat");
+          if (!res.ok) return;
+          const data = await res.json();
+          threads = data.threads || [];
+          const isFirstLoad = !selectedToken && threads.length > 0;
+          if (isFirstLoad) {
+            selectedToken = threads[0].thread_token;
+          }
+          renderInboxList();
+          renderActiveThread(forceScrollBottom || isFirstLoad);
+        } catch (_) {}
+      }
+
+      replyForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = replyInput.value.trim();
+        if (!text || !selectedToken) return;
+        replyInput.value = "";
+        await fetch("/api/help/admin-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ thread_token: selectedToken, message: text }),
+        });
+        await fetchInbox(true);
+      });
+
+      fetchInbox(true);
+      setInterval(() => fetchInbox(false), 4000);
+      return;
+    }
+
+    // 2. GUEST & INSTRUCTOR MESSENGER LOGIC (Session-Scoped Persistence)
+    const SESSION_SCOPE = isLoggedInUser ? "instructor" : "guest";
+    const TOKEN_KEY = `evsu_help_thread_token_${SESSION_SCOPE}`;
+    const AI_HISTORY_KEY = `evsu_help_ai_history_${SESSION_SCOPE}`;
+    const GUEST_NAME_KEY = "evsu_help_guest_name";
+    const GUEST_PROMPT_DONE_KEY = "evsu_help_guest_prompt_done";
+
+    try {
+      localStorage.removeItem("evsu_help_thread_token");
+    } catch (_) {}
+
+    let threadToken = getSessionItem(TOKEN_KEY) || "";
+    let guestSessionName = getSessionItem(GUEST_NAME_KEY) || "Guest";
+
+    const sidebarAdminAvatar = document.getElementById("sidebarAdminAvatar");
+    const guestNameModal = document.getElementById("guestNameModal");
+    const guestNameModalForm = document.getElementById("guestNameModalForm");
+    const guestModalInput = document.getElementById("guestModalInput");
+    const guestSkipBtn = document.getElementById("guestSkipBtn");
+    const guestChangeNameBtn = document.getElementById("guestChangeNameBtn");
+    const guestDisplayNameLabel = document.getElementById("guestDisplayNameLabel");
+
+    const aiChatFeed = document.getElementById("aiChatFeed");
+    const aiForm = document.getElementById("aiForm");
+    const aiInput = document.getElementById("aiInput");
+
+    let aiMessages = [];
+    try {
+      const savedAi = JSON.parse(getSessionItem(AI_HISTORY_KEY) || "[]");
+      if (Array.isArray(savedAi)) aiMessages = savedAi;
+    } catch (_) {
+      aiMessages = [];
+    }
+
+    function saveAiHistory() {
+      setSessionItem(AI_HISTORY_KEY, JSON.stringify(aiMessages));
+    }
+
+    function renderAiBubble(msg) {
+      const row = document.createElement("div");
+      row.className = "msg-row " + (msg.isOutgoing ? "outgoing" : "incoming");
+
+      if (!msg.isOutgoing) {
+        const av = document.createElement("div");
+        av.className = "messenger-avatar messenger-avatar-sm messenger-avatar-maroon";
+        av.innerHTML = `<iconify-icon icon="mdi:robot-happy-outline" width="16"></iconify-icon>`;
+        row.appendChild(av);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+
+      if (!msg.isOutgoing) {
+        const sender = document.createElement("div");
+        sender.className = "msg-sender-label";
+        sender.textContent = "EVSU AI Assistant";
+        bubble.appendChild(sender);
+      }
+
+      const body = document.createElement("div");
+      body.textContent = msg.text;
+      bubble.appendChild(body);
+
+      if (isLoggedInUser && msg.actionUrl && msg.actionText) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg-action-wrap";
+        const a = document.createElement("a");
+        a.href = msg.actionUrl;
+        a.className = "btn btn-primary btn-sm msg-action-btn";
+        a.innerHTML = `<span>${msg.actionText}</span> <iconify-icon icon="mdi:arrow-right"></iconify-icon>`;
+        wrap.appendChild(a);
+        bubble.appendChild(wrap);
+      }
+
+      if (msg.offerAdminBtn) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg-action-wrap";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-outline btn-sm msg-action-btn";
+        btn.innerHTML = `<iconify-icon icon="mdi:account-tie"></iconify-icon> <span>Chat Directly with Master Admin</span> <iconify-icon icon="mdi:arrow-right"></iconify-icon>`;
+        btn.addEventListener("click", () => switchMode("admin"));
+        wrap.appendChild(btn);
+        bubble.appendChild(wrap);
+      }
+
+      row.appendChild(bubble);
+      aiChatFeed.appendChild(row);
+    }
+
+    function renderAiHistory() {
+      aiChatFeed.innerHTML = "";
+      const greetingName = isLoggedInUser
+        ? ` ${formatDisplayName(loggedInFullName, "instructor")}`
+        : guestSessionName && guestSessionName !== "Guest"
+          ? ` ${guestSessionName}`
+          : "";
+
+      renderAiBubble({
+        isOutgoing: false,
+        text: `Hi${greetingName}! Tap any predetermined topic below or ask a question about schedules, reservations, or accounts. Need human help? Click Chat with Master Admin anytime.`,
+      });
+
+      aiMessages.forEach(renderAiBubble);
+      aiChatFeed.scrollTop = aiChatFeed.scrollHeight;
+    }
+
+    function appendAiMessage(isOutgoing, text, actionUrl = null, actionText = null, offerAdminBtn = false) {
+      const entry = {
+        isOutgoing,
+        text,
+        actionUrl: isLoggedInUser ? actionUrl : null,
+        actionText: isLoggedInUser ? actionText : null,
+        offerAdminBtn,
+      };
+      aiMessages.push(entry);
+      saveAiHistory();
+      renderAiBubble(entry);
+      aiChatFeed.scrollTop = aiChatFeed.scrollHeight;
+    }
+
+    function updateGuestNameDisplay() {
+      if (guestDisplayNameLabel) {
+        guestDisplayNameLabel.textContent = guestSessionName;
+      }
+    }
+
+    function openGuestPrompt() {
+      if (!guestNameModal) return;
+      guestModalInput.value = guestSessionName === "Guest" ? "" : guestSessionName;
+      guestNameModal.classList.remove("hidden");
+      setTimeout(() => guestModalInput.focus(), 50);
+    }
+
+    function saveGuestName(rawName) {
+      const cleaned = (rawName || "").trim();
+      guestSessionName = cleaned || "Guest";
+      setSessionItem(GUEST_NAME_KEY, guestSessionName);
+      setSessionItem(GUEST_PROMPT_DONE_KEY, "1");
+      updateGuestNameDisplay();
+      if (guestNameModal) {
+        guestNameModal.classList.add("hidden");
+      }
+      renderAiHistory();
+    }
+
+    if (!isLoggedInUser) {
+      updateGuestNameDisplay();
+      if (!getSessionItem(GUEST_PROMPT_DONE_KEY)) {
+        openGuestPrompt();
+      }
+      if (guestNameModalForm) {
+        guestNameModalForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          saveGuestName(guestModalInput.value);
+        });
+      }
+      if (guestSkipBtn) {
+        guestSkipBtn.addEventListener("click", () => {
+          saveGuestName("Guest");
+        });
+      }
+      if (guestChangeNameBtn) {
+        guestChangeNameBtn.addEventListener("click", openGuestPrompt);
+      }
+    }
+
+    const contactAiBtn = document.getElementById("contactAiBtn");
+    const contactAdminBtn = document.getElementById("contactAdminBtn");
+    const switchChatModeBtn = document.getElementById("switchChatModeBtn");
+    const activeChatAvatar = document.getElementById("activeChatAvatar");
+    const activeChatName = document.getElementById("activeChatName");
+    const activeChatStatus = document.getElementById("activeChatStatus");
+    const aiPanel = document.getElementById("aiPanel");
+    const adminPanel = document.getElementById("adminPanel");
+
+    let currentMode = "ai";
+
+    function syncAdminAvatars() {
+      setAvatarContent(sidebarAdminAvatar, masterAdminAvatar, "mdi:account-tie", 21, true);
+      if (currentMode === "admin") {
+        setAvatarContent(activeChatAvatar, masterAdminAvatar, "mdi:account-tie", 21, true);
+      }
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      if (mode === "ai") {
+        aiPanel.classList.remove("hidden");
+        adminPanel.classList.add("hidden");
+        contactAiBtn.classList.add("active");
+        contactAdminBtn.classList.remove("active");
+        activeChatAvatar.className = "messenger-avatar messenger-avatar-maroon";
+        setAvatarContent(activeChatAvatar, "", "mdi:robot-happy-outline", 21, true);
+        activeChatName.textContent = "EVSU AI Assistant";
+        activeChatStatus.innerHTML = `<span class="status-pulse-dot"></span> Active now · Predetermined Help &amp; Quick Actions`;
+        switchChatModeBtn.innerHTML = `<iconify-icon icon="mdi:account-tie"></iconify-icon><span>Chat with Master Admin</span>`;
+      } else {
+        aiPanel.classList.add("hidden");
+        adminPanel.classList.remove("hidden");
+        contactAdminBtn.classList.add("active");
+        contactAiBtn.classList.remove("active");
+        activeChatAvatar.className = "messenger-avatar messenger-avatar-gold";
+        setAvatarContent(activeChatAvatar, masterAdminAvatar, "mdi:account-tie", 21, true);
+        activeChatName.textContent = "Master Administrator";
+        activeChatStatus.innerHTML = `<span class="status-pulse-dot"></span> Direct Support · IT Department Head`;
+        switchChatModeBtn.innerHTML = `<iconify-icon icon="mdi:robot-happy-outline"></iconify-icon><span>Back to AI Assistant</span>`;
+        loadAdminThread(true);
+      }
+    }
+
+    contactAiBtn.addEventListener("click", () => switchMode("ai"));
+    contactAdminBtn.addEventListener("click", () => switchMode("admin"));
+    switchChatModeBtn.addEventListener("click", () => switchMode(currentMode === "ai" ? "admin" : "ai"));
+
+    const LOCAL_HELP_MAP = {
+      check_schedules: {
+        answer: "Open the Calendar page, click any date on the month grid, and expand Room 1 – Room 6 dropdowns to inspect confirmed classes and open hours.",
+        action_text: "Open Calendar",
+        action_url: "/instructor/schedules",
+      },
+      instructor_booking: {
+        answer: isLoggedInUser
+          ? "Open your Calendar / Schedule Manager, select a date and room, pick an available slot between 7:00 AM and 9:00 PM, enter your subject code & purpose, and submit."
+          : "Approved professors can log in to their account, open the Calendar / Schedule Manager, choose an open slot between 7:00 AM and 9:00 PM, and submit a room booking request.",
+        action_text: "Go to Schedule Manager",
+        action_url: "/instructor/schedules",
+      },
+      account_request: {
+        answer: "Open the Request Account tab in the top navigation bar, fill in your Instructor ID, full name, department, email, and password, then wait for Master Administrator approval before logging in.",
+        action_text: null,
+        action_url: null,
+      },
+      manage_requests: {
+        answer: "You can view Pending, Approved, and Rejected requests—or cancel pending requests—in the Requests tab.",
+        action_text: "Open My Requests",
+        action_url: "/instructor/requests",
+      },
+      booking_rules: {
+        answer: "Classroom reservations are open daily from 7:00 AM to 9:00 PM (Philippine Standard Time) across Room 1 to Room 6. Only Master Admin-approved schedules appear publicly.",
+        action_text: "View Calendar",
+        action_url: "/instructor/schedules",
+      },
+    };
+
+    renderAiHistory();
+
+    async function handleAiQuery(payload) {
+      if (payload.action_id && LOCAL_HELP_MAP[payload.action_id]) {
+        const item = LOCAL_HELP_MAP[payload.action_id];
+        appendAiMessage(false, item.answer, item.action_url, item.action_text);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/help/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          appendAiMessage(
+            false,
+            data.answer,
+            isLoggedInUser ? data.action_url : null,
+            isLoggedInUser ? data.action_text : null,
+            !data.matched
+          );
+          return;
+        }
+      } catch (_) {}
+
+      appendAiMessage(
+        false,
+        "I can help with checking room schedules, requesting classrooms (7:00 AM – 9:00 PM), account registration, or managing requests. Pick a topic chip below or chat directly with the Master Admin.",
+        null,
+        null,
+        true
+      );
+    }
+
+    document.querySelectorAll("#aiQuickChips .chip-pill").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        appendAiMessage(true, chip.textContent.trim());
+        handleAiQuery({ action_id: chip.dataset.actionId });
+      });
+    });
+
+    aiForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = aiInput.value.trim();
+      if (!q) return;
+      appendAiMessage(true, q);
+      aiInput.value = "";
+      handleAiQuery({ question: q });
+    });
+
+    // Master Admin Direct Chat Logic (Session-Scoped)
+    const adminChatFeed = document.getElementById("adminChatFeed");
+    const adminForm = document.getElementById("adminForm");
+    const adminInput = document.getElementById("adminInput");
+    let lastAdminFeedSig = "";
+
+    function renderDefaultAdminWelcome() {
+      adminChatFeed.innerHTML = "";
+      const row = document.createElement("div");
+      row.className = "msg-row incoming";
+
+      const av = document.createElement("div");
+      av.className = "messenger-avatar messenger-avatar-sm messenger-avatar-gold";
+      setAvatarContent(av, masterAdminAvatar, "mdi:account-tie", 16, false);
+      row.appendChild(av);
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+      const label = document.createElement("div");
+      label.className = "msg-sender-label gold";
+      label.textContent = "Master Administrator";
+      const body = document.createElement("div");
+      body.textContent =
+        "Hello! Send your message below to chat directly with the Master Administrator regarding account approval, room conflicts, or schedule requests.";
+
+      bubble.appendChild(label);
+      bubble.appendChild(body);
+      row.appendChild(bubble);
+      adminChatFeed.appendChild(row);
+    }
+
+    renderDefaultAdminWelcome();
+
+    async function loadAdminThread(forceScrollBottom = false) {
+      const url = threadToken
+        ? `/api/help/admin-chat?thread_token=${encodeURIComponent(threadToken)}`
+        : "/api/help/admin-chat";
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.admin_avatar_url) {
+          const nextAdminAvatar = data.admin_avatar_url.trim();
+          if (nextAdminAvatar !== masterAdminAvatar) {
+            masterAdminAvatar = nextAdminAvatar;
+            syncAdminAvatars();
+          }
+        }
+        if (data.user_avatar_url) {
+          currentUserAvatar = data.user_avatar_url.trim();
+        }
+
+        const msgs = data.messages || [];
+        const feedSig = JSON.stringify({
+          adminAvatar: masterAdminAvatar,
+          userAvatar: currentUserAvatar,
+          msgs,
+        });
+
+        if (!forceScrollBottom && feedSig === lastAdminFeedSig) {
+          return;
+        }
+
+        const wasNearBottom = adminChatFeed.scrollHeight - adminChatFeed.scrollTop - adminChatFeed.clientHeight <= 60;
+        const prevScrollTop = adminChatFeed.scrollTop;
+        lastAdminFeedSig = feedSig;
+
+        if (!msgs.length) {
+          renderDefaultAdminWelcome();
+          return;
+        }
+
+        adminChatFeed.innerHTML = "";
+        msgs.forEach((m) => {
+          const isIncoming = m.sender_role === "master_admin";
+          const msgDisplayName = formatDisplayName(m.sender_name, m.sender_role);
+          const msgAvatar = (m.avatar_url || (isIncoming ? masterAdminAvatar : currentUserAvatar) || "").trim();
+
+          const row = document.createElement("div");
+          row.className = "msg-row " + (isIncoming ? "incoming" : "outgoing");
+
+          if (isIncoming) {
+            const av = document.createElement("div");
+            av.className = "messenger-avatar messenger-avatar-sm messenger-avatar-gold";
+            setAvatarContent(av, msgAvatar, "mdi:account-tie", 16, false);
+            row.appendChild(av);
+          }
+
+          const bubble = document.createElement("div");
+          bubble.className = "msg-bubble";
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+          meta.textContent = `${msgDisplayName} · ${m.created_at}`;
+          const body = document.createElement("div");
+          body.textContent = m.message;
+          bubble.appendChild(meta);
+          bubble.appendChild(body);
+          row.appendChild(bubble);
+          adminChatFeed.appendChild(row);
+        });
+
+        if (forceScrollBottom || wasNearBottom) {
+          adminChatFeed.scrollTop = adminChatFeed.scrollHeight;
+        } else {
+          adminChatFeed.scrollTop = prevScrollTop;
+        }
+      } catch (_) {}
+    }
+
+    adminForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = adminInput.value.trim();
+      if (!text) return;
+      adminInput.value = "";
+
+      try {
+        const res = await fetch("/api/help/admin-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            thread_token: threadToken,
+            guest_name: isLoggedInUser ? "" : guestSessionName,
+            message: text,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.thread_token) {
+            threadToken = data.thread_token;
+            setSessionItem(TOKEN_KEY, threadToken);
+          }
+          await loadAdminThread(true);
+        }
+      } catch (_) {}
+    });
+
+    loadAdminThread(true);
+
+    setInterval(() => {
+      if (currentMode === "admin") {
+        loadAdminThread(false);
+      }
+    }, 4000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initHelpMessenger);
+  } else {
+    initHelpMessenger();
+  }
+</script>
+{% endblock %}

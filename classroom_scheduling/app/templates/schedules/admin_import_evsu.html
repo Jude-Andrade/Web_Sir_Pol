@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Import EVSU Schedule | Master Admin{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1><iconify-icon icon="mdi:file-excel-outline"></iconify-icon> Master Administrator — Import EVSU Semester Schedule</h1>
+  <p>Upload the official EVSU-generated schedule softcopy to automatically lock rooms across the semester (non-voidable).</p>
+</section>
+
+{% if success %}
+  <div class="alert alert-success" style="margin-bottom:1.25rem;">{{ success }}</div>
+{% endif %}
+{% if error %}
+  <div class="alert alert-danger" style="margin-bottom:1.25rem;">{{ error }}</div>
+{% endif %}
+
+{% if import_summary %}
+  <div class="card evsu-summary-card">
+    <h2><iconify-icon icon="mdi:check-decagram"></iconify-icon> Import Summary — {{ import_summary.semester_label }}</h2>
+    <div class="evsu-summary-grid">
+      <div class="evsu-summary-box">
+        <span class="muted evsu-summary-label">Semester Coverage</span>
+        <div class="evsu-summary-value"><strong>{{ import_summary.start_date }} to {{ import_summary.end_date }}</strong></div>
+      </div>
+      <div class="evsu-summary-box">
+        <span class="muted evsu-summary-label">Schedule Rows Parsed</span>
+        <div class="evsu-summary-value"><strong>{{ import_summary.parsed_subjects }}</strong></div>
+      </div>
+      <div class="evsu-summary-box">
+        <span class="muted evsu-summary-label">Class Sessions Inserted</span>
+        <div class="evsu-summary-value"><strong>{{ import_summary.inserted_sessions }}</strong></div>
+      </div>
+      <div class="evsu-summary-box">
+        <span class="muted evsu-summary-label">Rooms &amp; Professors</span>
+        <div class="evsu-summary-value"><strong>{{ import_summary.rooms_matched }} rooms · {{ import_summary.professors_matched }} profs</strong></div>
+      </div>
+    </div>
+    {% if import_summary.skipped_duplicates > 0 or import_summary.rejected_conflicts > 0 %}
+      <p class="muted evsu-summary-note">
+        Skipped {{ import_summary.skipped_duplicates }} duplicate slots · Auto-rejected {{ import_summary.rejected_conflicts }} conflicting pending requests.
+      </p>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="card evsu-import-card">
+  <div class="evsu-import-intro">
+    <h2><iconify-icon icon="mdi:upload"></iconify-icon> Upload EVSU System Schedule</h2>
+    <p class="muted">
+      Reads <strong>Subjcode</strong>, <strong>Description</strong> (including <code>-- lab schedule --</code>), <strong>Days</strong>, <strong>Time</strong>, <strong>Room</strong>, and <strong>Prof.</strong> automatically. Columns <em>Sec.</em>, <em>Bldg.</em>, and <em>Units</em> are ignored.
+    </p>
+  </div>
+
+  <form method="post" action="/admin/import-evsu" enctype="multipart/form-data" id="evsuImportForm">
+    <div class="evsu-import-grid">
+      <div class="evsu-field">
+        <label for="semester">Semester</label>
+        <select id="semester" name="semester" class="evsu-control" required>
+          <option value="1st Semester" selected>1st Semester</option>
+          <option value="2nd Semester">2nd Semester</option>
+          <option value="Midyear">Midyear / Summer</option>
+        </select>
+      </div>
+
+      <div class="evsu-field">
+        <label for="school_year">School Year</label>
+        <input
+          type="text"
+          id="school_year"
+          name="school_year"
+          class="evsu-control"
+          value="{{ default_sy }}"
+          placeholder="e.g., 2026-2027"
+          required
+        />
+      </div>
+
+      <div class="evsu-field">
+        <label for="start_date">Semester Class Start Date</label>
+        <input
+          type="date"
+          id="start_date"
+          name="start_date"
+          class="evsu-control"
+          value="{{ default_start_date }}"
+          required
+        />
+      </div>
+
+      <div class="evsu-field">
+        <label for="end_date">
+          <span>Semester End Date</span>
+          <span class="field-hint">Optional · Defaults to 18 weeks</span>
+        </label>
+        <input
+          type="date"
+          id="end_date"
+          name="end_date"
+          class="evsu-control"
+        />
+      </div>
+    </div>
+
+    <div class="evsu-field evsu-file-field">
+      <label for="schedule_file">
+        <span>EVSU Schedule Softcopy</span>
+        <span class="field-hint">Accepted: .xlsx, .xls, .csv, .html, .pdf</span>
+      </label>
+
+      <label for="schedule_file" class="evsu-dropzone" id="evsuDropzone">
+        <div class="evsu-dropzone-info">
+          <span class="evsu-dropzone-icon">
+            <iconify-icon icon="mdi:file-document-outline" width="22"></iconify-icon>
+          </span>
+          <div class="evsu-dropzone-text">
+            <div id="evsuFileName" class="evsu-file-name">No file selected</div>
+            <div id="evsuFileMeta" class="muted evsu-file-meta">Click to browse or drop your EVSU schedule file here</div>
+          </div>
+        </div>
+        <span class="btn btn-outline btn-sm evsu-dropzone-btn">
+          <iconify-icon icon="mdi:folder-open-outline"></iconify-icon> Choose File
+        </span>
+      </label>
+
+      <input
+        type="file"
+        id="schedule_file"
+        name="schedule_file"
+        class="evsu-file-input-hidden"
+        accept=".xlsx,.xlsm,.xls,.csv,.tsv,.html,.htm,.pdf"
+        required
+      />
+    </div>
+
+    <div class="evsu-form-actions">
+      <button type="submit" class="btn btn-primary">
+        <iconify-icon icon="mdi:database-import"></iconify-icon> Import &amp; Lock Semester Schedule
+      </button>
+      <a href="/admin/calendar" class="btn btn-outline" style="text-decoration:none;">
+        <iconify-icon icon="mdi:calendar-month"></iconify-icon> View Calendar
+      </a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="evsu-card-header">
+    <h2><iconify-icon icon="mdi:shield-lock-outline"></iconify-icon> Imported EVSU Semester Batches (Non-Voidable)</h2>
+    {% if batches %}
+      <span class="muted" style="font-size:0.88rem;">Total Batches: {{ batches | length }}</span>
+    {% endif %}
+  </div>
+
+  {% if batches %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Semester &amp; School Year</th>
+          <th>Start Date</th>
+          <th>End Date</th>
+          <th>Total Locked Class Sessions</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+          <tr>
+            <td><strong>{{ b.semester_label }}</strong></td>
+            <td>{{ b.start_date }}</td>
+            <td>{{ b.end_date }}</td>
+            <td>{{ b.session_count }}</td>
+            <td class="action-cell">
+              <form
+                method="post"
+                action="/admin/import-evsu/delete-batch"
+                style="display:inline;"
+                onsubmit="return confirm('Remove all imported EVSU schedule entries for {{ b.semester_label }}?');"
+              >
+                <input type="hidden" name="semester_label" value="{{ b.semester_label }}" />
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <iconify-icon icon="mdi:delete-outline"></iconify-icon> Remove Batch
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin:0;">No EVSU semester schedules imported yet.</p>
+  {% endif %}
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const fileInput = document.getElementById("schedule_file");
+    const dropzone = document.getElementById("evsuDropzone");
+    const fileNameEl = document.getElementById("evsuFileName");
+    const fileMetaEl = document.getElementById("evsuFileMeta");
+
+    function updateSelectedFile(files) {
+      if (!files || files.length === 0) {
+        dropzone.classList.remove("has-file");
+        fileNameEl.textContent = "No file selected";
+        fileMetaEl.textContent = "Click to browse or drop your EVSU schedule file here";
+        return;
+      }
+      const file = files[0];
+      const kb = (file.size / 1024).toFixed(1);
+      dropzone.classList.add("has-file");
+      fileNameEl.textContent = file.name;
+      fileMetaEl.textContent = `${kb} KB · Ready to import`;
+    }
+
+    if (fileInput && dropzone) {
+      fileInput.addEventListener("change", () => updateSelectedFile(fileInput.files));
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("has-file");
+      });
+
+      dropzone.addEventListener("dragleave", () => {
+        if (!fileInput.files || fileInput.files.length === 0) {
+          dropzone.classList.remove("has-file");
+        }
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          fileInput.files = e.dataTransfer.files;
+          updateSelectedFile(fileInput.files);
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}
